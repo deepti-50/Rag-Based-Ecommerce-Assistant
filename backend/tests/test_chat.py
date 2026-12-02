@@ -162,6 +162,19 @@ async def test_agent_searches_catalog_then_answers(client, customer_headers, pro
     assert tool_msg.type == "tool" and "Wireless Earbuds" in tool_msg.content and "1499.00" in tool_msg.content
 
 
+async def test_chat_is_rate_limited_per_user(client, tokens, use_agent, monkeypatch):
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "CHAT_RATE_LIMIT", 2)
+    use_agent(AIMessage("one"), AIMessage("two"), AIMessage("three"))
+    h = bearer(tokens["access_token"])
+
+    assert (await client.post("/chat", json={"message": "a"}, headers=h)).status_code == 200
+    assert (await client.post("/chat", json={"message": "b"}, headers=h)).status_code == 200
+    blocked = await client.post("/chat", json={"message": "c"}, headers=h)
+    assert blocked.status_code == 429
+    assert blocked.headers["retry-after"] == str(settings.CHAT_RATE_WINDOW_SECONDS)
+
+
 async def test_llm_down_returns_503(client, tokens, use_agent):
     use_agent()  # empty script -> the fake raises, like an unreachable Ollama
     resp = await client.post("/chat", json={"message": "hi"}, headers=bearer(tokens["access_token"]))
