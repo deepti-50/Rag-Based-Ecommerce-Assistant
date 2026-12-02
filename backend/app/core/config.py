@@ -49,6 +49,8 @@ class Settings(BaseSettings):
     AGENT_MAX_STEPS: int = 12       # LangGraph recursion_limit: caps agent<->tools loops
     CHAT_HISTORY_LIMIT: int = 20    # past messages sent to the LLM per turn
     LLM_TIMEOUT_SECONDS: int = 120
+    CHAT_RATE_LIMIT: int = 10       # /chat requests allowed per user per window (each one costs LLM time)
+    CHAT_RATE_WINDOW_SECONDS: int = 60
 
 
 settings = Settings()

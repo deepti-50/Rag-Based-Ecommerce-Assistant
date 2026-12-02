@@ -19,6 +19,7 @@ from app.agent.graph import build_graph
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
+from app.core.redis_service import RedisService
 from app.core.security import TokenData
 from app.models.conversation import Conversation, Message
 from app.schemas.chat import ChatRequest, ChatResponse, ConversationOut, MessageOut, ToolCall
@@ -59,6 +60,16 @@ async def chat(
     current_user: TokenData = Depends(get_current_user),
     agent=Depends(get_agent),
 ):
+    # Each chat costs LLM time, so cap requests per user (checked before any DB/LLM work).
+    if not await RedisService.check_rate_limit(
+        f"chat:{current_user.user_id}", settings.CHAT_RATE_LIMIT, settings.CHAT_RATE_WINDOW_SECONDS
+    ):
+        logger.warning("chat blocked reason=rate_limited user=%s", current_user.user_id)
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many messages. Please wait a moment and try again.",
+            headers={"Retry-After": str(settings.CHAT_RATE_WINDOW_SECONDS)},
+        )
     if body.conversation_id:
         conv = await _own_conversation(db, body.conversation_id, current_user.user_id)
         history = await _history(db, conv.id)
