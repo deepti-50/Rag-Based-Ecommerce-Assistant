@@ -1,0 +1,90 @@
+import { useEffect, useRef, useState } from "react";
+import * as api from "../api.js";
+
+const SUGGESTIONS = [
+  "Show me a good phone under ₹30000",
+  "What laptops do you have in stock?",
+  "Where are my orders?",
+];
+
+export default function Chat() {
+  const [convs, setConvs] = useState([]);
+  const [activeId, setActiveId] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const endRef = useRef(null);
+
+  const loadConvs = () => api.getConversations().then(setConvs).catch(() => {});
+  useEffect(() => { loadConvs(); }, []);
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, sending]);
+
+  async function open(id) {
+    setActiveId(id); setError("");
+    try { setMessages(await api.getMessages(id)); } catch (e) { setError(e.message); }
+  }
+  function fresh() { setActiveId(null); setMessages([]); setError(""); }
+
+  async function send(text) {
+    const msg = (text ?? input).trim();
+    if (!msg || sending) return;
+    setInput(""); setError(""); setSending(true);
+    setMessages((m) => [...m, { id: `tmp-${Date.now()}`, role: "user", content: msg }]);
+    try {
+      const res = await api.sendChat(msg, activeId);
+      setActiveId(res.conversation_id);
+      setMessages((m) => [...m, { id: `a-${Date.now()}`, role: "assistant", content: res.answer, tool_calls: res.tools_used }]);
+      loadConvs();
+    } catch (e) {
+      setError(e.status === 429 ? `${e.message} (slow down a little)` : e.message);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="chat">
+      <aside className="card sidebar">
+        <button className="primary" onClick={fresh}>+ New chat</button>
+        <div className="convs">
+          {convs.map((c) => (
+            <button key={c.id} className={c.id === activeId ? "conv active" : "conv"} onClick={() => open(c.id)}>{c.title}</button>
+          ))}
+          {convs.length === 0 && <p className="muted small">No chats yet</p>}
+        </div>
+      </aside>
+
+      <section className="card thread">
+        <div className="msgs">
+          {messages.length === 0 && (
+            <div className="empty">
+              <p>Ask me about products or your orders.</p>
+              <div className="suggest">
+                {SUGGESTIONS.map((s) => <button key={s} className="ghost" onClick={() => send(s)}>{s}</button>)}
+              </div>
+            </div>
+          )}
+          {messages.map((m) => (
+            <div key={m.id} className={`bubble ${m.role}`}>
+              <div className="text">{m.content}</div>
+              {m.tool_calls?.length > 0 && (
+                <details className="tools">
+                  <summary>🔧 {m.tool_calls.map((t) => t.name).join(", ")}</summary>
+                  <pre>{JSON.stringify(m.tool_calls, null, 2)}</pre>
+                </details>
+              )}
+            </div>
+          ))}
+          {sending && <div className="bubble assistant"><div className="text typing">Thinking…</div></div>}
+          <div ref={endRef} />
+        </div>
+        {error && <div className="error">{error}</div>}
+        <form className="composer" onSubmit={(e) => { e.preventDefault(); send(); }}>
+          <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Type your question…" maxLength={2000} />
+          <button className="primary" disabled={sending || !input.trim()}>Send</button>
+        </form>
+      </section>
+    </div>
+  );
+}

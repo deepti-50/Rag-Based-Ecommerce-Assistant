@@ -1,0 +1,51 @@
+:root { --bg:#f5f6fa; --card:#fff; --text:#1c1e26; --muted:#6b7280; --brand:#4f46e5; --line:#e5e7eb; --ok:#15803d; --bad:#b91c1c; }
+* { box-sizing: border-box; }
+body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+h1,h3 { margin:0; }
+.muted { color:var(--muted); } .small { font-size:.85rem; }
+.center { display:grid; place-items:center; min-height:50vh; text-align:center; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+input, select { padding:9px 11px; border:1px solid var(--line); border-radius:8px; font:inherit; background:#fff; min-width:0; }
+button { font:inherit; cursor:pointer; border-radius:8px; border:1px solid var(--line); background:#fff; padding:9px 14px; }
+button:disabled { opacity:.5; cursor:not-allowed; }
+button.primary { background:var(--brand); color:#fff; border-color:var(--brand); }
+button.ghost { background:transparent; }
+button.link { border:0; background:none; color:var(--brand); }
+.error { background:#fef2f2; color:var(--bad); border:1px solid #fecaca; padding:8px 12px; border-radius:8px; margin:8px 0; }
+
+.auth { width:min(380px, 92vw); display:flex; flex-direction:column; gap:10px; text-align:left; padding:24px; }
+.app { max-width:1200px; margin:0 auto; padding:0 16px 32px; }
+.topbar { display:flex; align-items:center; gap:20px; padding:14px 0; flex-wrap:wrap; }
+.topbar h1 { font-size:1.2rem; } .topbar nav { display:flex; gap:6px; flex:1; }
+.tab { border:0; background:none; color:var(--muted); } .tab.active { background:#eef2ff; color:var(--brand); font-weight:600; }
+.who { display:flex; align-items:center; gap:10px; }
+
+.filters { display:grid; grid-template-columns: 2fr 1.2fr .8fr .8fr 1fr 1.2fr; gap:8px; margin-bottom:8px; }
+@media (max-width: 800px) { .filters { grid-template-columns: 1fr 1fr; } }
+.grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap:14px; }
+.product { padding:0; overflow:hidden; display:flex; flex-direction:column; }
+.product img, .noimg { width:100%; height:150px; object-fit:cover; background:#eef0f6; display:grid; place-items:center; font-size:2.5rem; }
+.pbody { padding:12px; display:flex; flex-direction:column; gap:6px; flex:1; }
+.pbody h3 { font-size:1rem; }
+.desc { margin:0; color:var(--muted); font-size:.85rem; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.row { display:flex; justify-content:space-between; align-items:center; margin-top:auto; }
+.chip { align-self:flex-start; background:#eef2ff; color:var(--brand); font-size:.72rem; padding:2px 8px; border-radius:99px; }
+.chip.light { background:#f3f4f6; color:var(--muted); } .attrs { display:flex; flex-wrap:wrap; gap:4px; }
+.stock { font-size:.8rem; } .stock.ok { color:var(--ok); } .stock.out { color:var(--bad); }
+.pager { display:flex; justify-content:center; align-items:center; gap:14px; margin-top:18px; }
+
+.chat { display:grid; grid-template-columns: 240px 1fr; gap:14px; height: calc(100vh - 110px); min-height:400px; }
+@media (max-width: 700px) { .chat { grid-template-columns: 1fr; } .sidebar { display:none; } }
+.sidebar { display:flex; flex-direction:column; gap:10px; overflow:hidden; }
+.convs { display:flex; flex-direction:column; gap:4px; overflow-y:auto; }
+.conv { text-align:left; border:0; background:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.conv:hover { background:#f3f4f6; } .conv.active { background:#eef2ff; color:var(--brand); }
+.thread { display:flex; flex-direction:column; overflow:hidden; }
+.msgs { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:4px; }
+.empty { margin:auto; text-align:center; color:var(--muted); } .suggest { display:flex; flex-direction:column; gap:6px; margin-top:10px; }
+.bubble { max-width:78%; padding:10px 14px; border-radius:14px; white-space:pre-wrap; line-height:1.45; }
+.bubble.user { align-self:flex-end; background:var(--brand); color:#fff; border-bottom-right-radius:4px; }
+.bubble.assistant { align-self:flex-start; background:#f3f4f6; border-bottom-left-radius:4px; }
+.typing { color:var(--muted); font-style:italic; }
+.tools { margin-top:6px; font-size:.8rem; color:var(--muted); } .tools pre { margin:6px 0 0; white-space:pre-wrap; font-size:.75rem; }
+.composer { display:flex; gap:8px; margin-top:10px; } .composer input { flex:1; }
