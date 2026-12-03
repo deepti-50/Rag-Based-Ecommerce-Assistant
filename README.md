@@ -2,7 +2,7 @@
 
 FastAPI backend for an AI shopping assistant: Postgres (catalog, orders, chat history), Redis (sessions, rate limits), Chroma (vector search) and Ollama (LLM).
 
-**Status:** auth, catalog, the RAG shopping assistant (with streaming) and the cart are done. Orders and reviews endpoints are next.
+**Status:** auth, catalog, cart, orders/checkout, profile, recommendations and the shopping assistant (RAG + tools, with streaming) are done. Reviews endpoints, metrics and Kubernetes manifests are next.
 
 ## Run locally
 
@@ -32,6 +32,25 @@ uvicorn app.main:app --reload
 
 API docs: http://localhost:8000/docs · Liveness: `/health` · Readiness: `/ready`
 
+## What the assistant can do
+
+It is an agent (LangGraph) that calls controlled tools. The LLM never touches the database directly.
+
+| Question type | How it is answered |
+|---|---|
+| Knowledge ("return policy?", "shipping cost?") | `search_policies`: RAG over the Markdown files in `backend/app/knowledge/` (**sample text, replace with your real policies**) |
+| Products | `search_products` (vector search + live DB), `get_product_details`, `compare_products` |
+| Your data | `get_user_profile`, `update_user_profile`, `get_cart`, `get_my_orders` (status + history) |
+| Actions | `add_to_cart`, `remove_from_cart`, `place_order`, `cancel_order` |
+| Recommendations | `get_recommendations` (past orders + saved preferences, else top-rated) |
+
+Safety rules (all enforced in code, covered by tests in `tests/test_agent_actions.py`):
+- Tools act only for the signed-in user (taken from the JWT, never from the LLM's arguments).
+- `place_order` / `cancel_order` are two-step: they only go through if the customer confirmed in a **later chat message** (`app/agent/confirm.py`). A tricked model cannot buy or cancel inside one turn.
+- Text from product descriptions and reviews is scrubbed of injection phrases (`app/agent/guard.py`) before the model sees it.
+
+**The LLM must support tool calling.** `llama3.1:8b` (Ollama) or Groq work; `qwen2.5-coder` does not (it prints the call as text). Set `LLM_PROVIDER=groq` and `GROQ_API_KEY` for the free hosted option.
+
 ## Sample data and admin
 
 ```bash
@@ -49,6 +68,7 @@ docker compose exec api python -m app.scripts.make_admin you@example.com   # the
 | `POST /auth/register`, `/auth/login`, `/auth/refresh` | anyone |
 | `GET /auth/me`, `POST /auth/logout` | logged in |
 | `POST /chat`, `POST /chat/stream` (Server-Sent Events), `GET /chat/conversations[/{id}/messages]` | logged in |
+| `POST /orders` (checkout), `GET /orders[/{id}]`, `POST /orders/{id}/cancel`, `GET` / `PATCH /profile` | logged in |
 | `GET /cart`, `POST /cart/items`, `PATCH` / `DELETE /cart/items/{product_id}`, `DELETE /cart` | logged in (each user sees only their own cart) |
 | `GET /categories`, `GET /products`, `GET /products/{id}` | anyone |
 | `POST / PATCH / DELETE` on `/categories` and `/products` | admin |

@@ -5,7 +5,7 @@ Run locally:  uvicorn app.main:app --reload   (from the backend/ directory)
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
@@ -17,7 +17,8 @@ setup_logging(settings.LOG_LEVEL, settings.LOG_FORMAT)
 from app.core.database import engine  # noqa: E402
 from app.core.middleware import RequestLoggingMiddleware  # noqa: E402
 from app.core.redis_service import redis_client  # noqa: E402
-from app.routers import auth, cart, categories, chat, products  # noqa: E402
+from app.routers import auth, cart, categories, chat, orders, products, profile  # noqa: E402
+from app.services.errors import ServiceError  # noqa: E402
 
 logger = logging.getLogger("app")
 
@@ -39,6 +40,14 @@ app.include_router(categories.router)
 app.include_router(products.router)
 app.include_router(chat.router)
 app.include_router(cart.router)
+app.include_router(orders.router)
+app.include_router(profile.router)
+
+
+@app.exception_handler(ServiceError)
+async def service_error_handler(request: Request, exc: ServiceError):
+    """Business-rule failures (out of stock, can't cancel a shipped order, ...) -> clean JSON error."""
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
 
 @app.get("/health", tags=["Health"])

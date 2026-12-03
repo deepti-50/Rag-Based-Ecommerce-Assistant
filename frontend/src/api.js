@@ -120,3 +120,10 @@ export const addToCart = (product_id, quantity = 1) => api("/cart/items", { meth
 export const setCartQuantity = (product_id, quantity) => api(`/cart/items/${product_id}`, { method: "PATCH", body: { quantity } });
 export const removeFromCart = (product_id) => api(`/cart/items/${product_id}`, { method: "DELETE" });
 export const clearCart = () => api("/cart", { method: "DELETE" });
+
+// Profile and orders
+export const getProfile = () => api("/profile");
+export const updateProfile = (payload) => api("/profile", { method: "PATCH", body: payload });
+export const getOrders = () => api("/orders");
+export const placeOrder = (shipping_address) => api("/orders", { method: "POST", body: shipping_address ? { shipping_address } : {} });
+export const cancelOrder = (id) => api(`/orders/${id}/cancel`, { method: "POST" });
