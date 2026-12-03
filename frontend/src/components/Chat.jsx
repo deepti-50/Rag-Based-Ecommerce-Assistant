@@ -30,13 +30,23 @@ export default function Chat() {
     const msg = (text ?? input).trim();
     if (!msg || sending) return;
     setInput(""); setError(""); setSending(true);
+    const draftId = `a-${Date.now()}`;
     setMessages((m) => [...m, { id: `tmp-${Date.now()}`, role: "user", content: msg }]);
+    let started = false;
     try {
-      const res = await api.sendChat(msg, activeId);
+      const res = await api.streamChat(msg, activeId, (tok) => {
+        setMessages((m) => started
+          ? m.map((x) => (x.id === draftId ? { ...x, content: x.content + tok } : x))
+          : [...m, { id: draftId, role: "assistant", content: tok }]);
+        started = true;
+      });
       setActiveId(res.conversation_id);
-      setMessages((m) => [...m, { id: `a-${Date.now()}`, role: "assistant", content: res.answer, tool_calls: res.tools_used }]);
+      // Replace the streamed draft with the final (trimmed) answer and the tools that were used
+      const final = { id: draftId, role: "assistant", content: res.answer, tool_calls: res.tools_used };
+      setMessages((m) => (started ? m.map((x) => (x.id === draftId ? final : x)) : [...m, final]));
       loadConvs();
     } catch (e) {
+      setMessages((m) => m.filter((x) => x.id !== draftId));   // drop a half-written answer
       setError(e.status === 429 ? `${e.message} (slow down a little)` : e.message);
     } finally {
       setSending(false);
@@ -76,7 +86,7 @@ export default function Chat() {
               )}
             </div>
           ))}
-          {sending && <div className="bubble assistant"><div className="text typing">Thinking…</div></div>}
+          {sending && messages[messages.length - 1]?.role === "user" && <div className="bubble assistant"><div className="text typing">Thinking…</div></div>}
           <div ref={endRef} />
         </div>
         {error && <div className="error">{error}</div>}

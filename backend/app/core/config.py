@@ -2,7 +2,7 @@
 Module 2: Application Configuration
 Reads all settings from .env file.
 """
-from typing import Literal, Optional
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -37,10 +37,8 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "ollama"
     OLLAMA_MODEL: str = "llama3.1:8b"
     OLLAMA_BASE_URL: str = "http://localhost:11434"
-    GOOGLE_API_KEY: Optional[str] = None
-    GROQ_API_KEY: Optional[str] = None
 
-    EMBEDDING_MODEL: str = "all-MiniLM-L6-v2"  # chromadb's built-in ONNX embedder (free, runs locally)
+    # Embeddings: chromadb's built-in all-MiniLM-L6-v2 (ONNX, free, runs locally), not configurable yet
     CHROMA_PERSIST_DIR: str = "./chroma_db"
     CHROMA_COLLECTION: str = "products"
 

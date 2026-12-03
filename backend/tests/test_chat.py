@@ -162,6 +162,80 @@ async def test_agent_searches_catalog_then_answers(client, customer_headers, pro
     assert tool_msg.type == "tool" and "Wireless Earbuds" in tool_msg.content and "1499.00" in tool_msg.content
 
 
+async def test_followup_sees_earlier_tool_results(client, customer_headers, product_index, use_agent):  # noqa: F811
+    llm = use_agent(
+        tool_call("search_products", query="wireless earbuds"),
+        AIMessage("Wireless Earbuds are ₹1,499."),
+        AIMessage("Yes, they are in stock."),
+    )
+    first = (await client.post("/chat", json={"message": "any earbuds?"}, headers=customer_headers)).json()
+    second = await client.post(
+        "/chat", json={"message": "are they in stock?", "conversation_id": first["conversation_id"]},
+        headers=customer_headers,
+    )
+    assert second.status_code == 200, second.text
+    replayed = llm.calls[-1][1:]  # [0] is the system prompt
+    assert [m.type for m in replayed] == ["human", "ai", "tool", "ai", "human"]
+    assert replayed[1].tool_calls[0]["name"] == "search_products"
+    assert "Wireless Earbuds" in replayed[2].content           # the real tool result, not just the summary
+
+    # The API still shows only the plain conversation
+    msgs = (await client.get(f"/chat/conversations/{first['conversation_id']}/messages", headers=customer_headers)).json()
+    assert [m["role"] for m in msgs] == ["user", "assistant", "user", "assistant"]
+
+
+def _parse_sse(text: str) -> list[tuple[str, dict]]:
+    import json
+    out = []
+    for block in text.strip().split("\n\n"):
+        lines = dict(line.split(": ", 1) for line in block.splitlines())
+        out.append((lines["event"], json.loads(lines["data"])))
+    return out
+
+
+async def test_stream_sends_tokens_then_done_and_saves(client, tokens, use_agent):
+    use_agent(AIMessage("Hello! How can I help?"))
+    h = bearer(tokens["access_token"])
+    resp = await client.post("/chat/stream", json={"message": "hi"}, headers=h)
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/event-stream")
+
+    events = _parse_sse(resp.text)
+    kinds = [k for k, _ in events]
+    assert kinds[0] == "meta" and kinds[-1] == "done" and "token" in kinds
+    assert "".join(d["text"] for k, d in events if k == "token") == "Hello! How can I help?"
+    done = events[-1][1]
+    assert done["answer"] == "Hello! How can I help?" and done["tools_used"] == []
+
+    msgs = (await client.get(f"/chat/conversations/{done['conversation_id']}/messages", headers=h)).json()
+    assert [(m["role"], m["content"]) for m in msgs] == [("user", "hi"), ("assistant", "Hello! How can I help?")]
+
+
+async def test_stream_reports_tools_and_skips_tool_call_text(client, customer_headers, product_index, use_agent):  # noqa: F811
+    use_agent(tool_call("search_products", query="wireless earbuds"), AIMessage("They cost ₹1,499."))
+    resp = await client.post("/chat/stream", json={"message": "earbuds?"}, headers=customer_headers)
+    events = _parse_sse(resp.text)
+    assert "".join(d["text"] for k, d in events if k == "token") == "They cost ₹1,499."
+    assert events[-1][1]["tools_used"][0]["name"] == "search_products"
+
+
+async def test_stream_requires_login_and_is_rate_limited(client, tokens, use_agent, monkeypatch):
+    from app.core.config import settings
+    assert (await client.post("/chat/stream", json={"message": "hi"})).status_code == 401
+    monkeypatch.setattr(settings, "CHAT_RATE_LIMIT", 1)
+    use_agent(AIMessage("one"), AIMessage("two"))
+    h = bearer(tokens["access_token"])
+    assert (await client.post("/chat/stream", json={"message": "a"}, headers=h)).status_code == 200
+    assert (await client.post("/chat/stream", json={"message": "b"}, headers=h)).status_code == 429
+
+
+async def test_stream_llm_down_sends_error_event(client, tokens, use_agent):
+    use_agent()  # empty script -> the fake raises
+    resp = await client.post("/chat/stream", json={"message": "hi"}, headers=bearer(tokens["access_token"]))
+    events = _parse_sse(resp.text)
+    assert events[-1][0] == "error"
+
+
 async def test_chat_is_rate_limited_per_user(client, tokens, use_agent, monkeypatch):
     from app.core.config import settings
     monkeypatch.setattr(settings, "CHAT_RATE_LIMIT", 2)

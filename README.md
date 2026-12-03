@@ -2,7 +2,7 @@
 
 FastAPI backend for an AI shopping assistant: Postgres (catalog, orders, chat history), Redis (sessions, rate limits), Chroma (vector search) and Ollama (LLM).
 
-**Status:** foundation + authentication done. Catalog and RAG chat are next.
+**Status:** auth, catalog and the RAG shopping assistant (with streaming) are done. Cart, orders and reviews endpoints are next.
 
 ## Run locally
 
@@ -48,6 +48,7 @@ docker compose exec api python -m app.scripts.make_admin you@example.com   # the
 |---|---|
 | `POST /auth/register`, `/auth/login`, `/auth/refresh` | anyone |
 | `GET /auth/me`, `POST /auth/logout` | logged in |
+| `POST /chat`, `POST /chat/stream` (Server-Sent Events), `GET /chat/conversations[/{id}/messages]` | logged in |
 | `GET /categories`, `GET /products`, `GET /products/{id}` | anyone |
 | `POST / PATCH / DELETE` on `/categories` and `/products` | admin |
 

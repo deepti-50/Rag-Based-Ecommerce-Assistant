@@ -20,7 +20,10 @@ class Message(Base):
     conversation_id = Column(UUID(as_uuid=True), ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False)
     role = Column(String(20), nullable=False)
     content = Column(Text, nullable=False)
-    tool_calls = Column(JSONB, nullable=True)
+    tool_calls = Column(JSONB(none_as_null=True), nullable=True)   # [{name, args}] shown to the user
+    # Full agent turn (AI tool-call messages + tool results + final answer) as LangChain dicts,
+    # replayed into the LLM on the next turn so follow-ups can use earlier search results.
+    tool_trace = Column(JSONB(none_as_null=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     # Chat history is always "messages of conversation X ordered by time" -> one composite index
     __table_args__ = (Index("ix_messages_conversation_created", "conversation_id", "created_at"),)

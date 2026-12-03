@@ -72,5 +72,44 @@ export const getProducts = (params) => {
 
 export const sendChat = (message, conversation_id) =>
   api("/chat", { method: "POST", body: { message, conversation_id: conversation_id || null } });
+// Streaming chat (Server-Sent Events over fetch, so we can send the Authorization header).
+// Calls onToken(text) as the answer is written; resolves with the final {conversation_id, answer, tools_used}.
+export async function streamChat(message, conversation_id, onToken, retry = true) {
+  const t = tokens.get();
+  const res = await fetch(`${BASE}/chat/stream`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(t?.access_token && { Authorization: `Bearer ${t.access_token}` }) },
+    body: JSON.stringify({ message, conversation_id: conversation_id || null }),
+  });
+  if (res.status === 401 && retry && (await refresh())) return streamChat(message, conversation_id, onToken, false);
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    if (res.status === 401) { tokens.clear(); window.dispatchEvent(new Event("session-expired")); }
+    throw new ApiError(res.status, errorMessage(data, res.status));
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "", done = null;
+  const handle = (block) => {
+    const event = /^event: (.+)$/m.exec(block)?.[1];
+    const data = /^data: (.+)$/m.exec(block)?.[1];
+    if (!event || !data) return;
+    const payload = JSON.parse(data);
+    if (event === "token") onToken(payload.text);
+    else if (event === "done") done = payload;
+    else if (event === "error") throw new ApiError(503, payload.detail);
+  };
+  for (;;) {
+    const { value, done: eof } = await reader.read();
+    if (eof) break;
+    buf += decoder.decode(value, { stream: true });
+    const blocks = buf.split("\n\n");
+    buf = blocks.pop();               // last piece may be incomplete
+    blocks.forEach(handle);
+  }
+  if (!done) throw new ApiError(502, "The connection was interrupted. Please try again.");
+  return done;
+}
 export const getConversations = () => api("/chat/conversations");
 export const getMessages = (id) => api(`/chat/conversations/${id}/messages`);

@@ -79,17 +79,3 @@ class RedisService:
     @staticmethod
     async def reset_rate_limit(key: str) -> None:
         await redis_client.delete(f"ratelimit:{key}")
-
-    # ========================
-    # CONVERSATION STATE
-    # ========================
-    @staticmethod
-    async def save_conversation_state(conversation_id: str, state: dict) -> None:
-        """Save conversation state for 24 hours."""
-        await redis_client.set(f"conv:{conversation_id}", json.dumps(state, default=str), ex=86400)
-
-    @staticmethod
-    async def get_conversation_state(conversation_id: str) -> Optional[dict]:
-        """Load conversation state."""
-        data = await redis_client.get(f"conv:{conversation_id}")
-        return json.loads(data) if data else None
