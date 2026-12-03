@@ -70,7 +70,7 @@ async def client():
 
 # ---------- helpers ----------
 
-PASSWORD = "correct-horse-battery"
+PASSWORD = "Correct-Horse-9-Battery"
 
 
 @pytest.fixture

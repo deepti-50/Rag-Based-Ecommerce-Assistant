@@ -1,5 +1,6 @@
 import asyncio
 
+import pytest
 from sqlalchemy import update
 
 from app.core.database import async_session
@@ -35,6 +36,23 @@ async def test_register_concurrent_duplicates_do_not_500(register):
 
 async def test_register_rejects_short_password(register):
     assert (await register(password="short")).status_code == 422
+
+
+@pytest.mark.parametrize("weak,missing", [
+    ("alllowercase1!", "uppercase"),
+    ("ALLUPPERCASE1!", "lowercase"),
+    ("NoDigitsHere!!", "digit"),
+    ("NoSpecial12345", "special"),
+    ("password", "uppercase"),
+])
+async def test_register_rejects_weak_passwords(register, weak, missing):
+    resp = await register(password=weak)
+    assert resp.status_code == 422
+    assert missing in resp.text
+
+
+async def test_register_accepts_strong_password(register):
+    assert (await register(password="Str0ng-Pass!")).status_code == 201
 
 
 async def test_register_rejects_password_over_bcrypt_limit(register):

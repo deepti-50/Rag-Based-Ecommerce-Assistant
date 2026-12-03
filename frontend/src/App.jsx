@@ -3,11 +3,15 @@ import * as api from "./api.js";
 import AuthForm from "./components/AuthForm.jsx";
 import Shop from "./components/Shop.jsx";
 import Chat from "./components/Chat.jsx";
+import Cart from "./components/Cart.jsx";
+
+const EMPTY_CART = { items: [], item_count: 0, subtotal: "0" };
 
 export default function App() {
   const [user, setUser] = useState(null);
   const [booting, setBooting] = useState(!!api.tokens.get());
   const [tab, setTab] = useState("shop");
+  const [cart, setCart] = useState(EMPTY_CART);
 
   useEffect(() => {
     if (api.tokens.get()) api.me().then(setUser).catch(() => {}).finally(() => setBooting(false));
@@ -15,6 +19,12 @@ export default function App() {
     window.addEventListener("session-expired", expired);
     return () => window.removeEventListener("session-expired", expired);
   }, []);
+
+  // Load the cart once logged in; clear it on logout so the next user never sees it.
+  useEffect(() => {
+    if (user) api.getCart().then(setCart).catch(() => {});
+    else setCart(EMPTY_CART);
+  }, [user]);
 
   if (booting) return <div className="center muted">Loading…</div>;
   if (!user) return <AuthForm onAuthed={setUser} />;
@@ -26,13 +36,20 @@ export default function App() {
         <nav>
           <button className={tab === "shop" ? "tab active" : "tab"} onClick={() => setTab("shop")}>Shop</button>
           <button className={tab === "chat" ? "tab active" : "tab"} onClick={() => setTab("chat")}>Assistant</button>
+          <button className={tab === "cart" ? "tab active" : "tab"} onClick={() => setTab("cart")}>
+            🛒 Cart{cart.item_count > 0 && <span className="badge">{cart.item_count}</span>}
+          </button>
         </nav>
         <div className="who">
           <span className="muted">{user.full_name}</span>
           <button className="ghost" onClick={async () => { await api.logout(); setUser(null); }}>Log out</button>
         </div>
       </header>
-      <main>{tab === "shop" ? <Shop /> : <Chat />}</main>
+      <main>
+        {tab === "shop" && <Shop cart={cart} setCart={setCart} />}
+        {tab === "chat" && <Chat />}
+        {tab === "cart" && <Cart cart={cart} setCart={setCart} goShop={() => setTab("shop")} />}
+      </main>
     </div>
   );
 }

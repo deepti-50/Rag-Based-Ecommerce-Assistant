@@ -113,3 +113,10 @@ export async function streamChat(message, conversation_id, onToken, retry = true
 }
 export const getConversations = () => api("/chat/conversations");
 export const getMessages = (id) => api(`/chat/conversations/${id}/messages`);
+
+// Cart: every call that changes it returns the full updated cart.
+export const getCart = () => api("/cart");
+export const addToCart = (product_id, quantity = 1) => api("/cart/items", { method: "POST", body: { product_id, quantity } });
+export const setCartQuantity = (product_id, quantity) => api(`/cart/items/${product_id}`, { method: "PATCH", body: { quantity } });
+export const removeFromCart = (product_id) => api(`/cart/items/${product_id}`, { method: "DELETE" });
+export const clearCart = () => api("/cart", { method: "DELETE" });

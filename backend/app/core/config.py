@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "ollama"
     OLLAMA_MODEL: str = "llama3.1:8b"
     OLLAMA_BASE_URL: str = "http://localhost:11434"
+    GROQ_API_KEY: str = ""          # free key: console.groq.com
+    GROQ_MODEL: str = "llama-3.3-70b-versatile"
 
     # Embeddings: chromadb's built-in all-MiniLM-L6-v2 (ONNX, free, runs locally), not configurable yet
     CHROMA_PERSIST_DIR: str = "./chroma_db"

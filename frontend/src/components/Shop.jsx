@@ -3,7 +3,7 @@ import * as api from "../api.js";
 
 const PAGE = 12;
 
-export default function Shop() {
+export default function Shop({ cart, setCart }) {
   const [cats, setCats] = useState([]);
   const [filters, setFilters] = useState({ q: "", category: "", min_price: "", max_price: "", in_stock: "", sort: "newest" });
   const [page, setPage] = useState(0);
@@ -55,7 +55,7 @@ export default function Shop() {
       <p className="muted">{loading ? "Loading…" : `${data.total} product${data.total === 1 ? "" : "s"}`}</p>
 
       <div className="grid">
-        {data.items.map((p) => <ProductCard key={p.id} p={p} />)}
+        {data.items.map((p) => <ProductCard key={p.id} p={p} inCart={cart.items.find((i) => i.product.id === p.id)?.quantity || 0} setCart={setCart} />)}
       </div>
       {!loading && !error && data.items.length === 0 && <p className="muted center">No products match.</p>}
 
@@ -70,7 +70,15 @@ export default function Shop() {
   );
 }
 
-function ProductCard({ p }) {
+function ProductCard({ p, inCart, setCart }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const add = async () => {
+    setBusy(true); setErr("");
+    try { setCart(await api.addToCart(p.id, 1)); }
+    catch (e) { setErr(e.message); }
+    finally { setBusy(false); }
+  };
   const attrs = Object.entries(p.attributes || {}).slice(0, 3);
   return (
     <div className="card product">
@@ -87,6 +95,10 @@ function ProductCard({ p }) {
           <span className="muted">★ {p.avg_rating?.toFixed(1)}</span>
         </div>
         <span className={p.in_stock ? "stock ok" : "stock out"}>{p.in_stock ? `In stock (${p.stock_quantity})` : "Out of stock"}</span>
+        <button className="primary" disabled={busy || !p.in_stock} onClick={add}>
+          {busy ? "Adding…" : inCart ? `Add another (${inCart} in cart)` : "Add to cart"}
+        </button>
+        {err && <span className="stock out">{err}</span>}
       </div>
     </div>
   );

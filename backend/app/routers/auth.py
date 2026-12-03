@@ -43,6 +43,21 @@ class RegisterRequest(BaseModel):
             raise ValueError(f"Password must be at most {BCRYPT_MAX_BYTES} bytes")
         return v
 
+    @field_validator("password")
+    @classmethod
+    def strong_password(cls, v: str) -> str:
+        missing = [
+            label for label, ok in (
+                ("a lowercase letter", any(c.islower() for c in v)),
+                ("an uppercase letter", any(c.isupper() for c in v)),
+                ("a digit", any(c.isdigit() for c in v)),
+                ("a special character", any(not c.isalnum() for c in v)),
+            ) if not ok
+        ]
+        if missing:
+            raise ValueError("Password must contain " + ", ".join(missing))
+        return v
+
 
 class LoginRequest(BaseModel):
     email: EmailStr

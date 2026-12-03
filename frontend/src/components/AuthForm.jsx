@@ -31,8 +31,8 @@ export default function AuthForm({ onAuthed }) {
           <input placeholder="Full name" value={form.full_name} onChange={set("full_name")} required />
         )}
         <input type="email" placeholder="Email" value={form.email} onChange={set("email")} required />
-        <input type="password" placeholder="Password (min 8 characters)" value={form.password}
-               onChange={set("password")} minLength={8} required />
+        <input type="password" placeholder={mode === "register" ? "Password (8+ chars: upper, lower, digit, symbol)" : "Password"} value={form.password}
+               onChange={set("password")} minLength={mode === "register" ? 8 : undefined} required />
         {error && <div className="error">{error}</div>}
         <button className="primary" disabled={busy}>{busy ? "Please wait…" : mode === "login" ? "Log in" : "Sign up"}</button>
         <button type="button" className="link" onClick={() => { setMode(mode === "login" ? "register" : "login"); setError(""); }}>
