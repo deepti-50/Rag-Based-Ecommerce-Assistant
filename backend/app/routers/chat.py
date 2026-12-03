@@ -19,6 +19,7 @@ from langgraph.errors import GraphRecursionError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agent import guard
 from app.agent.graph import build_graph
 from app.core.config import settings
 from app.core.database import async_session, get_db
@@ -98,6 +99,9 @@ async def _begin_turn(body: ChatRequest, db: AsyncSession, user: TokenData) -> t
             detail="Too many messages. Please wait a moment and try again.",
             headers={"Retry-After": str(settings.CHAT_RATE_WINDOW_SECONDS)},
         )
+    if guard.looks_like_injection(body.message):
+        # Not blocked (false positives would annoy real shoppers): the tools' own safeguards are the defence.
+        logger.warning("chat suspicious_input user=%s conversation=%s", user.user_id, body.conversation_id or "-")
     if body.conversation_id:
         conv = await _own_conversation(db, body.conversation_id, user.user_id)
         history = await _history(db, conv.id)
@@ -112,7 +116,9 @@ async def _begin_turn(body: ChatRequest, db: AsyncSession, user: TokenData) -> t
 
 def _agent_config(user_id: str, conversation_id: uuid.UUID) -> dict:
     return {
-        "configurable": {"user_id": user_id},                  # read by get_my_orders, never by the LLM
+        # user_id: whose data the tools may touch (from the JWT, never from the LLM).
+        # turn_id: unique per chat request, so place/cancel can tell "same turn" from "customer replied".
+        "configurable": {"user_id": user_id, "turn_id": uuid.uuid4().hex},
         "recursion_limit": settings.AGENT_MAX_STEPS,
         "run_name": "shop_assistant",
         "metadata": {"conversation_id": str(conversation_id)},  # shows up on LangSmith traces

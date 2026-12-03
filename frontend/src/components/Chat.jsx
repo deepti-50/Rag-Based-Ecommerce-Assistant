@@ -3,11 +3,16 @@ import * as api from "../api.js";
 
 const SUGGESTIONS = [
   "Show me a good phone under ₹30000",
-  "What laptops do you have in stock?",
+  "What's your return policy?",
+  "Add the best-rated running shoes to my cart",
   "Where are my orders?",
+  "Suggest something I might like",
 ];
 
-export default function Chat() {
+// Tools that change the cart / orders / profile: when one runs, the rest of the app must re-read its data.
+const CHANGING = ["add_to_cart", "remove_from_cart", "place_order", "cancel_order", "update_user_profile"];
+
+export default function Chat({ onAction }) {
   const [convs, setConvs] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -45,6 +50,7 @@ export default function Chat() {
       const final = { id: draftId, role: "assistant", content: res.answer, tool_calls: res.tools_used };
       setMessages((m) => (started ? m.map((x) => (x.id === draftId ? final : x)) : [...m, final]));
       loadConvs();
+      if (res.tools_used?.some((t) => CHANGING.includes(t.name))) onAction?.();
     } catch (e) {
       setMessages((m) => m.filter((x) => x.id !== draftId));   // drop a half-written answer
       setError(e.status === 429 ? `${e.message} (slow down a little)` : e.message);
@@ -69,7 +75,7 @@ export default function Chat() {
         <div className="msgs">
           {messages.length === 0 && (
             <div className="empty">
-              <p>Ask me about products or your orders.</p>
+              <p>Ask me about products, policies or your orders, or tell me what to add to your cart.</p>
               <div className="suggest">
                 {SUGGESTIONS.map((s) => <button key={s} className="ghost" onClick={() => send(s)}>{s}</button>)}
               </div>

@@ -4,6 +4,8 @@ import AuthForm from "./components/AuthForm.jsx";
 import Shop from "./components/Shop.jsx";
 import Chat from "./components/Chat.jsx";
 import Cart from "./components/Cart.jsx";
+import Orders from "./components/Orders.jsx";
+import Profile from "./components/Profile.jsx";
 
 const EMPTY_CART = { items: [], item_count: 0, subtotal: "0" };
 
@@ -36,6 +38,8 @@ export default function App() {
         <nav>
           <button className={tab === "shop" ? "tab active" : "tab"} onClick={() => setTab("shop")}>Shop</button>
           <button className={tab === "chat" ? "tab active" : "tab"} onClick={() => setTab("chat")}>Assistant</button>
+          <button className={tab === "orders" ? "tab active" : "tab"} onClick={() => setTab("orders")}>Orders</button>
+          <button className={tab === "profile" ? "tab active" : "tab"} onClick={() => setTab("profile")}>Profile</button>
           <button className={tab === "cart" ? "tab active" : "tab"} onClick={() => setTab("cart")}>
             🛒 Cart{cart.item_count > 0 && <span className="badge">{cart.item_count}</span>}
           </button>
@@ -47,8 +51,10 @@ export default function App() {
       </header>
       <main>
         {tab === "shop" && <Shop cart={cart} setCart={setCart} />}
-        {tab === "chat" && <Chat />}
-        {tab === "cart" && <Cart cart={cart} setCart={setCart} goShop={() => setTab("shop")} />}
+        {tab === "chat" && <Chat onAction={() => api.getCart().then(setCart).catch(() => {})} />}
+        {tab === "cart" && <Cart cart={cart} setCart={setCart} goShop={() => setTab("shop")} onOrdered={() => setTab("orders")} />}
+        {tab === "orders" && <Orders goShop={() => setTab("shop")} />}
+        {tab === "profile" && <Profile onSaved={(p) => setUser((u) => ({ ...u, full_name: p.full_name }))} />}
       </main>
     </div>
   );

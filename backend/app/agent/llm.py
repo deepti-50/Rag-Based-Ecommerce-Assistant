@@ -24,5 +24,6 @@ def get_llm() -> BaseChatModel:
             api_key=settings.GROQ_API_KEY,
             temperature=0,
             timeout=settings.LLM_TIMEOUT_SECONDS,
+            max_retries=2,  # transient network / rate-limit blips are retried before we give up
         )
     raise ValueError(f"LLM_PROVIDER={settings.LLM_PROVIDER!r} is not supported (use 'ollama' or 'groq')")
