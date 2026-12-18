@@ -1,4 +1,4 @@
-"""Which chat model the agent uses. Ollama (local) or Groq (hosted, free tier)."""
+"""Which chat model the agent uses. Ollama (local), Groq or OpenRouter (hosted)."""
 from langchain_core.language_models import BaseChatModel
 
 from app.core.config import settings
@@ -26,4 +26,24 @@ def get_llm() -> BaseChatModel:
             timeout=settings.LLM_TIMEOUT_SECONDS,
             max_retries=2,  # transient network / rate-limit blips are retried before we give up
         )
-    raise ValueError(f"LLM_PROVIDER={settings.LLM_PROVIDER!r} is not supported (use 'ollama' or 'groq')")
+    if settings.LLM_PROVIDER == "openrouter":
+        from langchain_openai import ChatOpenAI
+
+        if not settings.OPENROUTER_API_KEY:
+            raise ValueError("LLM_PROVIDER=openrouter but OPENROUTER_API_KEY is not set")
+        # This project must never spend money: only ":free" models (or the free router) are allowed.
+        chain = [settings.OPENROUTER_MODEL, *[m.strip() for m in settings.OPENROUTER_FALLBACK_MODELS.split(",") if m.strip()]]
+        paid = [m for m in chain if not (m.endswith(":free") or m == "openrouter/free")]
+        if paid:
+            raise ValueError(f"OpenRouter model(s) {paid} are not free; use ':free' models only")
+        return ChatOpenAI(  # OpenRouter speaks the OpenAI API
+            model=chain[0],
+            extra_body={"models": chain},  # OpenRouter falls through this list on 429 / provider errors
+            api_key=settings.OPENROUTER_API_KEY,
+            base_url=settings.OPENROUTER_BASE_URL,
+            temperature=0,
+            max_tokens=1024,  # without a cap OpenRouter reserves the model's max and rejects low-credit accounts
+            timeout=settings.LLM_TIMEOUT_SECONDS,
+            max_retries=2,
+        )
+    raise ValueError(f"LLM_PROVIDER={settings.LLM_PROVIDER!r} is not supported (use 'ollama', 'groq' or 'openrouter')")

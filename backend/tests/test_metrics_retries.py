@@ -136,3 +136,17 @@ async def test_real_bugs_are_not_retried(client, customer_headers, monkeypatch):
     finally:
         app.dependency_overrides.pop(get_agent, None)
     assert resp.status_code == 503 and llm.attempts == 1          # would fail identically: don't waste time
+
+
+async def test_an_empty_model_reply_is_retried_once(client, customer_headers, monkeypatch):
+    """Free hosted models sometimes answer with nothing at all; the customer should still get an answer."""
+    monkeypatch.setattr(settings, "LLM_RETRY_DELAY_SECONDS", 0)
+    llm = FlakyLLM(script=[AIMessage(""), AIMessage("Hello!")], calls=[], errors=[])
+    app.dependency_overrides[get_agent] = lambda: build_graph(llm)
+    retries = sample("assistant_llm_retries_total")
+    try:
+        resp = await client.post("/chat", json={"message": "hi"}, headers=customer_headers)
+    finally:
+        app.dependency_overrides.pop(get_agent, None)
+    assert resp.status_code == 200 and resp.json()["answer"] == "Hello!"
+    assert llm.attempts == 2 and sample("assistant_llm_retries_total") == retries + 1

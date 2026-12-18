@@ -25,7 +25,8 @@ export default function AuthForm({ onAuthed }) {
   return (
     <div className="center">
       <form className="card auth" onSubmit={submit}>
-        <h1>🛍️ Shop Assistant</h1>
+        <div className="logo">🛍️</div>
+        <h1>Shop Assistant</h1>
         <p className="muted">{mode === "login" ? "Sign in to continue" : "Create your account"}</p>
         {mode === "register" && (
           <input placeholder="Full name" value={form.full_name} onChange={set("full_name")} required />

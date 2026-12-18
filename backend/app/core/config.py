@@ -39,6 +39,11 @@ class Settings(BaseSettings):
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     GROQ_API_KEY: str = ""          # free key: console.groq.com
     GROQ_MODEL: str = "llama-3.3-70b-versatile"
+    OPENROUTER_API_KEY: str = ""    # openrouter.ai/keys
+    OPENROUTER_MODEL: str = "recursive/flint-v1.1:free"  # free + tool calling; alt: scaledown/toolcall:free, openrouter/free. llama-3.3-70b (DeepInfra) errors on our prompt
+    OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
+    # Tried in order when the main model is rate-limited or errors. Free models only (see app/agent/llm.py).
+    OPENROUTER_FALLBACK_MODELS: str = "openrouter/free"
 
     # Embeddings: chromadb's built-in all-MiniLM-L6-v2 (ONNX, free, runs locally), not configurable yet
     CHROMA_PERSIST_DIR: str = "./chroma_db"

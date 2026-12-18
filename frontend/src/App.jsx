@@ -34,7 +34,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <h1>🛍️ Shop Assistant</h1>
+        <h1><span className="logo">🛍️</span> Shop Assistant</h1>
         <nav>
           <button className={tab === "shop" ? "tab active" : "tab"} onClick={() => setTab("shop")}>Shop</button>
           <button className={tab === "chat" ? "tab active" : "tab"} onClick={() => setTab("chat")}>Assistant</button>
@@ -45,6 +45,7 @@ export default function App() {
           </button>
         </nav>
         <div className="who">
+          <span className="avatar" aria-hidden="true">{(user.full_name || "?").trim().charAt(0).toUpperCase()}</span>
           <span className="muted">{user.full_name}</span>
           <button className="ghost" onClick={async () => { await api.logout(); setUser(null); }}>Log out</button>
         </div>
