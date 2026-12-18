@@ -1,0 +1,21 @@
+# One public entry point: everything goes to the frontend, whose nginx forwards /api/* to the API.
+# So the API (and /metrics) is never exposed directly to the internet.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: shop
+  namespace: shop
+  annotations:
+    # The assistant streams answers (Server-Sent Events): the ingress must not buffer them, and must allow slow LLM replies.
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "180"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "180"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: shop.local            # change to your domain (and add a tls: section / cert-manager for HTTPS)
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: frontend, port: { number: 80 } } }

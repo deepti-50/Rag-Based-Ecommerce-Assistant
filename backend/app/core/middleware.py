@@ -13,12 +13,13 @@ import re
 import time
 import uuid
 
+from app.core import metrics
 from app.core.logging_config import request_id_var, user_id_var
 
 logger = logging.getLogger("app.http")
 
 # Health checks run every few seconds; only log them when they fail.
-QUIET_PATHS = {"/health", "/ready"}
+QUIET_PATHS = {"/health", "/ready", "/metrics"}
 _SAFE_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
 
@@ -66,6 +67,11 @@ class RequestLoggingMiddleware:
         finally:
             duration_ms = (time.perf_counter() - start) * 1000
             path = scope["path"]
+            if path != "/metrics":
+                # scope["route"] is filled in by the router while handling: it's the template, not the raw URL
+                route = getattr(scope.get("route"), "path", None) or "unmatched"
+                metrics.HTTP_REQUESTS.labels(scope["method"], route, str(status_code)).inc()
+                metrics.HTTP_LATENCY.labels(scope["method"], route).observe(duration_ms / 1000)
             if not (path in QUIET_PATHS and status_code < 400):
                 user_id = scope["state"].get("user_id", "-")
                 user_id_var.set(user_id)

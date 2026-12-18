@@ -21,7 +21,11 @@ endpoint loads the history and passes it in, so no LangGraph checkpointer is nee
 
 See it drawn and running: `langgraph dev` (LangGraph Studio) -> see README.
 """
+import asyncio
+import logging
 from typing import Annotated, TypedDict
+
+import httpx
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AnyMessage, SystemMessage
@@ -32,6 +36,27 @@ from langgraph.prebuilt import ToolNode, tools_condition
 
 from app.agent.llm import get_llm
 from app.agent.tools import TOOLS
+from app.core import metrics
+from app.core.config import settings
+
+logger = logging.getLogger("app.agent")
+
+# Failures worth a second try: the network blinked or the model server timed out. Anything else
+# (bad request, a bug) would fail the same way again, so it is raised straight away.
+TRANSIENT_LLM_ERRORS = (ConnectionError, TimeoutError, httpx.TransportError)
+
+
+async def invoke_with_retry(model, messages, config):
+    attempts = max(1, settings.LLM_RETRY_ATTEMPTS)
+    for attempt in range(1, attempts + 1):
+        try:
+            return await model.ainvoke(messages, config)
+        except TRANSIENT_LLM_ERRORS as e:
+            if attempt == attempts:
+                raise
+            metrics.LLM_RETRIES.inc()
+            logger.warning("llm call failed (%s), retrying attempt=%d/%d", type(e).__name__, attempt + 1, attempts)
+            await asyncio.sleep(settings.LLM_RETRY_DELAY_SECONDS)
 
 SYSTEM_PROMPT = (
     "You are the friendly shopping assistant of an Indian online store. Keep answers short and clear. "
@@ -72,7 +97,7 @@ def build_graph(llm: BaseChatModel | None = None):
 
     async def agent(state: State, config: RunnableConfig) -> dict:
         # passing `config` keeps callbacks (LangSmith tracing, Studio streaming) attached
-        response = await model.ainvoke([SystemMessage(SYSTEM_PROMPT), *state["messages"]], config)
+        response = await invoke_with_retry(model, [SystemMessage(SYSTEM_PROMPT), *state["messages"]], config)
         return {"messages": [response]}
 
     builder = StateGraph(State)

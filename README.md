@@ -2,7 +2,7 @@
 
 FastAPI backend for an AI shopping assistant: Postgres (catalog, orders, chat history), Redis (sessions, rate limits), Chroma (vector search) and Ollama (LLM).
 
-**Status:** auth, catalog, cart, orders/checkout, profile, recommendations and the shopping assistant (RAG + tools, with streaming) are done. Reviews endpoints, metrics and Kubernetes manifests are next.
+**Status:** auth, catalog, cart, orders/checkout, profile, recommendations and the shopping assistant (RAG + tools, with streaming) are done. reviews, Prometheus metrics, LLM retries and Kubernetes manifests (`k8s/`) are done.
 
 ## Run locally
 
@@ -69,6 +69,8 @@ docker compose exec api python -m app.scripts.make_admin you@example.com   # the
 | `GET /auth/me`, `POST /auth/logout` | logged in |
 | `POST /chat`, `POST /chat/stream` (Server-Sent Events), `GET /chat/conversations[/{id}/messages]` | logged in |
 | `POST /orders` (checkout), `GET /orders[/{id}]`, `POST /orders/{id}/cancel`, `GET` / `PATCH /profile` | logged in |
+| `GET /products/{id}/reviews` (public), `PUT` / `DELETE /products/{id}/reviews`, `GET .../reviews/mine` | write: logged in **and bought the product** |
+| `GET /metrics` | Prometheus scrape endpoint (keep it cluster-internal) |
 | `GET /cart`, `POST /cart/items`, `PATCH` / `DELETE /cart/items/{product_id}`, `DELETE /cart` | logged in (each user sees only their own cart) |
 | `GET /categories`, `GET /products`, `GET /products/{id}` | anyone |
 | `POST / PATCH / DELETE` on `/categories` and `/products` | admin |
@@ -83,6 +85,13 @@ Needs Postgres + Redis running (`docker compose up -d postgres redis`). Tests us
 ```bash
 cd backend && pytest
 ```
+
+## Metrics and reliability
+
+- `GET /metrics` (Prometheus): request count and latency per **route template**, order events (`shop_orders_total`),
+  assistant turns by outcome, tool calls, LLM retries and suspicious chat messages. See `app/core/metrics.py`.
+- A transient LLM failure (connection drop, timeout) is retried once (`LLM_RETRY_ATTEMPTS`); real errors are not.
+- Deploying to Kubernetes: see [k8s/README.md](k8s/README.md).
 
 ## Troubleshooting with logs
 

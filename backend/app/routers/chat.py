@@ -6,6 +6,7 @@ save the user message and the final answer.
 """
 import json
 import logging
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
@@ -21,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent import guard
 from app.agent.graph import build_graph
+from app.core import metrics
 from app.core.config import settings
 from app.core.database import async_session, get_db
 from app.core.dependencies import get_current_user
@@ -102,6 +104,7 @@ async def _begin_turn(body: ChatRequest, db: AsyncSession, user: TokenData) -> t
     if guard.looks_like_injection(body.message):
         # Not blocked (false positives would annoy real shoppers): the tools' own safeguards are the defence.
         logger.warning("chat suspicious_input user=%s conversation=%s", user.user_id, body.conversation_id or "-")
+        metrics.SUSPICIOUS_MESSAGES.inc()
     if body.conversation_id:
         conv = await _own_conversation(db, body.conversation_id, user.user_id)
         history = await _history(db, conv.id)
@@ -144,6 +147,8 @@ async def _save_turn(
         tool_trace=_serialize_trace(new_messages),
     ))
     await db.commit()
+    for t in tools_used:
+        metrics.TOOL_CALLS.labels(t.name).inc()
     logger.info("chat answered conversation=%s tools=%s", conv.id, ",".join(t.name for t in tools_used) or "-")
     return answer, tools_used
 
@@ -158,19 +163,24 @@ async def chat(
     conv, history = await _begin_turn(body, db, current_user)
     asked_at = datetime.now(timezone.utc)
     config = _agent_config(current_user.user_id, conv.id)
+    started = time.perf_counter()
     try:
         result = await agent.ainvoke({"messages": [*history, HumanMessage(body.message)]}, config)
         new_messages = result["messages"][len(history) + 1:]
         answer = new_messages[-1].content if new_messages else ""
+        metrics.CHAT_REQUESTS.labels("answered").inc()
     except GraphRecursionError:
         logger.warning("agent hit step limit conversation=%s", conv.id)
         new_messages, answer = [], FALLBACK_ANSWER
+        metrics.CHAT_REQUESTS.labels("step_limit").inc()
     except Exception:
         logger.exception("agent failed conversation=%s", conv.id)
+        metrics.CHAT_REQUESTS.labels("llm_unavailable").inc()
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="The assistant is unavailable right now. Please try again shortly.",
         )
+    metrics.CHAT_DURATION.observe(time.perf_counter() - started)
     answer, tools_used = await _save_turn(db, conv, body.message, asked_at, new_messages, answer)
     return ChatResponse(conversation_id=conv.id, answer=answer, tools_used=tools_used)
 
@@ -198,6 +208,7 @@ async def chat_stream(
 
     async def events():
         yield _sse("meta", {"conversation_id": str(conv.id)})
+        started = time.perf_counter()
         final_state = None
         try:
             async for mode, data in agent.astream(
@@ -213,11 +224,15 @@ async def chat_stream(
                     yield _sse("token", {"text": chunk.content})
             new_messages = final_state["messages"][len(history) + 1:] if final_state else []
             answer = new_messages[-1].content if new_messages else ""
+            metrics.CHAT_REQUESTS.labels("answered").inc()
+            metrics.CHAT_DURATION.observe(time.perf_counter() - started)
         except GraphRecursionError:
             logger.warning("agent hit step limit conversation=%s", conv.id)
             new_messages, answer = [], FALLBACK_ANSWER
+            metrics.CHAT_REQUESTS.labels("step_limit").inc()
         except Exception:
             logger.exception("agent failed conversation=%s user=%s", conv.id, user_id)
+            metrics.CHAT_REQUESTS.labels("llm_unavailable").inc()
             yield _sse("error", {"detail": "The assistant is unavailable right now. Please try again shortly."})
             return
         # Own session: the request-scoped one may already be closed once the response is streaming

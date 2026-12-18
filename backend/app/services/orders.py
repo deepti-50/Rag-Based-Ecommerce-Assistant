@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core import metrics
 from app.models.cart import CartItem
 from app.models.order import Order, OrderItem
 from app.models.product import Product
@@ -107,6 +108,7 @@ async def checkout(db: AsyncSession, user_id: uuid.UUID, shipping_address: dict 
             problems.append(f"'{p.name}' is out of stock" if p.stock_quantity == 0
                             else f"only {p.stock_quantity} of '{p.name}' left (you have {c.quantity} in the cart)")
     if problems:
+        metrics.ORDERS.labels("rejected_stock").inc()
         await db.rollback()
         raise ServiceError(409, "Can't place the order: " + "; ".join(problems) + ". Update your cart and try again.")
 
@@ -126,6 +128,7 @@ async def checkout(db: AsyncSession, user_id: uuid.UUID, shipping_address: dict 
     for c in cart_rows:
         await db.delete(c)
     await db.commit()
+    metrics.ORDERS.labels("placed").inc()
     logger.info("order placed order=%s items=%d total=%s", order.id, len(cart_rows), order.total_amount)
     return order.id
 
@@ -154,5 +157,6 @@ async def cancel(db: AsyncSession, user_id: uuid.UUID, order_id: uuid.UUID) -> O
     order.status = "cancelled"
     order.payment_status = "refund_pending" if order.payment_status == "paid" else "not_charged"
     await db.commit()
+    metrics.ORDERS.labels("cancelled").inc()
     logger.info("order cancelled order=%s", order_id)
     return await load_order(db, user_id, order_id)

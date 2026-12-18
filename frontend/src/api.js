@@ -127,3 +127,11 @@ export const updateProfile = (payload) => api("/profile", { method: "PATCH", bod
 export const getOrders = () => api("/orders");
 export const placeOrder = (shipping_address) => api("/orders", { method: "POST", body: shipping_address ? { shipping_address } : {} });
 export const cancelOrder = (id) => api(`/orders/${id}/cancel`, { method: "POST" });
+
+// Reviews (reading is public; writing needs login and a past purchase)
+export const getReviews = (productId, offset = 0, limit = 10) =>
+  api(`/products/${productId}/reviews?limit=${limit}&offset=${offset}`, { auth: false });
+export const getMyReview = (productId) => api(`/products/${productId}/reviews/mine`);
+export const saveReview = (productId, rating, review_text) =>
+  api(`/products/${productId}/reviews`, { method: "PUT", body: { rating, review_text: review_text?.trim() || null } });
+export const deleteReview = (productId) => api(`/products/${productId}/reviews`, { method: "DELETE" });
