@@ -1,0 +1,19 @@
+# Non-secret settings. Secrets (keys, DB password, URLs with passwords) live in the `shop-secrets` Secret,
+# which is created by hand and never committed: see k8s/README.md.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shop-config
+  namespace: shop
+data:
+  LOG_LEVEL: "INFO"
+  LOG_FORMAT: "json"            # one JSON object per line: ready for Loki / Grafana
+  # Which LLM the assistant uses. A pod can't reach an Ollama on your laptop, so in-cluster use Groq (free tier):
+  # set GROQ_API_KEY in the secret. To use Ollama, run it in/near the cluster and point OLLAMA_BASE_URL at it.
+  LLM_PROVIDER: "groq"
+  GROQ_MODEL: "llama-3.3-70b-versatile"
+  OLLAMA_MODEL: "llama3.1:8b"
+  OLLAMA_BASE_URL: "http://ollama.shop.svc.cluster.local:11434"
+  CHROMA_PERSIST_DIR: "/app/chroma_db"
+  DB_POOL_SIZE: "5"             # total DB connections = (pool + overflow) x pods: keep small
+  DB_MAX_OVERFLOW: "5"

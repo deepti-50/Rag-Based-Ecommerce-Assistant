@@ -6,7 +6,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy import text
 
 from app.core.config import settings
@@ -14,10 +14,11 @@ from app.core.logging_config import setup_logging
 
 setup_logging(settings.LOG_LEVEL, settings.LOG_FORMAT)
 
+from app.core import metrics  # noqa: E402
 from app.core.database import engine  # noqa: E402
 from app.core.middleware import RequestLoggingMiddleware  # noqa: E402
 from app.core.redis_service import redis_client  # noqa: E402
-from app.routers import auth, cart, categories, chat, orders, products, profile  # noqa: E402
+from app.routers import auth, cart, categories, chat, orders, products, profile, reviews  # noqa: E402
 from app.services.errors import ServiceError  # noqa: E402
 
 logger = logging.getLogger("app")
@@ -42,6 +43,7 @@ app.include_router(chat.router)
 app.include_router(cart.router)
 app.include_router(orders.router)
 app.include_router(profile.router)
+app.include_router(reviews.router)
 
 
 @app.exception_handler(ServiceError)
@@ -54,6 +56,13 @@ async def service_error_handler(request: Request, exc: ServiceError):
 async def health():
     """Liveness: the process is up. No dependency checks, so a DB blip doesn't restart pods."""
     return {"status": "ok"}
+
+
+@app.get("/metrics", include_in_schema=False)
+async def prometheus_metrics():
+    """Prometheus scrape endpoint (see app/core/metrics.py)."""
+    body, content_type = metrics.render()
+    return Response(body, media_type=content_type)
 
 
 @app.get("/ready", tags=["Health"])

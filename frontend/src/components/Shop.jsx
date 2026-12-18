@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import * as api from "../api.js";
+import Reviews from "./Reviews.jsx";
 
 const PAGE = 12;
 
@@ -10,6 +11,8 @@ export default function Shop({ cart, setCart }) {
   const [data, setData] = useState({ items: [], total: 0 });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [reviewing, setReviewing] = useState(null);   // product whose reviews are open
+  const [reload, setReload] = useState(0);             // bump to re-read products (ratings change when reviews do)
 
   useEffect(() => { api.getCategories().then(setCats).catch(() => {}); }, []);
 
@@ -23,7 +26,7 @@ export default function Shop({ cart, setCart }) {
         .finally(() => setLoading(false));
     }, 250);
     return () => clearTimeout(t);
-  }, [filters, page]);
+  }, [filters, page, reload]);
 
   const set = (k) => (e) => { setFilters({ ...filters, [k]: e.target.value }); setPage(0); };
   const pages = Math.max(1, Math.ceil(data.total / PAGE));
@@ -55,9 +58,11 @@ export default function Shop({ cart, setCart }) {
       <p className="muted">{loading ? "Loading…" : `${data.total} product${data.total === 1 ? "" : "s"}`}</p>
 
       <div className="grid">
-        {data.items.map((p) => <ProductCard key={p.id} p={p} inCart={cart.items.find((i) => i.product.id === p.id)?.quantity || 0} setCart={setCart} />)}
+        {data.items.map((p) => <ProductCard key={p.id} p={p} onReviews={() => setReviewing(p)} inCart={cart.items.find((i) => i.product.id === p.id)?.quantity || 0} setCart={setCart} />)}
       </div>
       {!loading && !error && data.items.length === 0 && <p className="muted center">No products match.</p>}
+
+      {reviewing && <Reviews product={reviewing} onClose={() => setReviewing(null)} onChanged={() => setReload((n) => n + 1)} />}
 
       {pages > 1 && (
         <div className="pager">
@@ -70,7 +75,7 @@ export default function Shop({ cart, setCart }) {
   );
 }
 
-function ProductCard({ p, inCart, setCart }) {
+function ProductCard({ p, inCart, setCart, onReviews }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const add = async () => {
@@ -92,7 +97,7 @@ function ProductCard({ p, inCart, setCart }) {
         )}
         <div className="row">
           <strong>₹{Number(p.price).toLocaleString("en-IN")}</strong>
-          <span className="muted">★ {p.avg_rating?.toFixed(1)}</span>
+          <button className="link rating" onClick={onReviews} title="See reviews">★ {p.avg_rating ? p.avg_rating.toFixed(1) : "–"} · Reviews</button>
         </div>
         <span className={p.in_stock ? "stock ok" : "stock out"}>{p.in_stock ? `In stock (${p.stock_quantity})` : "Out of stock"}</span>
         <button className="primary" disabled={busy || !p.in_stock} onClick={add}>

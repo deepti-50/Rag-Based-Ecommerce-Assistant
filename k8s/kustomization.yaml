@@ -1,0 +1,22 @@
+# Deploy everything:   kubectl apply -k k8s
+# (create the shop-secrets Secret first: see README.md in this folder)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: shop
+resources:
+  - namespace.yaml
+  - config.yaml
+  - postgres.yaml
+  - redis.yaml
+  - migrate-job.yaml
+  - api.yaml
+  - frontend.yaml
+  - ingress.yaml
+  - networkpolicy.yaml
+images:                      # point these at your registry when you push the images
+  - name: shop-api
+    newName: shop-api
+    newTag: latest
+  - name: shop-web
+    newName: shop-web
+    newTag: latest
