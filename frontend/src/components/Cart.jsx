@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import * as api from "../api.js";
+import { emojiFor } from "./Shop.jsx";
 import AddressForm, { EMPTY_ADDRESS, addressComplete, cleanAddress } from "./AddressForm.jsx";
 
 const inr = (v) => `₹${Number(v).toLocaleString("en-IN")}`;
@@ -59,7 +60,7 @@ export default function Cart({ cart, setCart, goShop, onOrdered }) {
         {error && <div className="error">{error}</div>}
         {cart.items.map((i) => (
           <div key={i.product.id} className={i.available ? "card cartline" : "card cartline off"}>
-            {i.product.image_url ? <img src={i.product.image_url} alt="" /> : <div className="noimg sm">🛒</div>}
+            {i.product.image_url ? <img src={i.product.image_url} alt="" /> : <div className="noimg sm">{emojiFor(i.product.category)}</div>}
             <div className="cinfo">
               <strong>{i.product.name}</strong>
               <span className="muted small">{inr(i.product.price)} each</span>

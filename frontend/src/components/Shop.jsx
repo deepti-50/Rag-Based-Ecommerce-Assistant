@@ -3,6 +3,9 @@ import * as api from "../api.js";
 import Reviews from "./Reviews.jsx";
 
 const PAGE = 12;
+// Placeholder art when a product has no photo: one emoji per category.
+export const CATEGORY_EMOJI = { footwear: "👟", "sports-and-fitness": "🏋️", "mens-clothing": "👕", "womens-clothing": "👗", "bags-and-accessories": "👜", "home-and-kitchen": "🍳", electronics: "🎧", "beauty-and-personal-care": "💄" };
+export const emojiFor = (category) => CATEGORY_EMOJI[category?.slug] || "🛍️";
 
 export default function Shop({ cart, setCart }) {
   const [cats, setCats] = useState([]);
@@ -87,7 +90,7 @@ function ProductCard({ p, inCart, setCart, onReviews }) {
   const attrs = Object.entries(p.attributes || {}).slice(0, 3);
   return (
     <div className="card product">
-      {p.image_url ? <img src={p.image_url} alt={p.name} loading="lazy" /> : <div className="noimg">🛒</div>}
+      <div className="imgwrap">{p.image_url ? <img src={p.image_url} alt={p.name} loading="lazy" /> : <div className="noimg">{emojiFor(p.category)}</div>}</div>
       <div className="pbody">
         {p.category && <span className="chip">{p.category.name}</span>}
         <h3>{p.name}</h3>

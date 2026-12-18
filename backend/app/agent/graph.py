@@ -46,11 +46,21 @@ logger = logging.getLogger("app.agent")
 TRANSIENT_LLM_ERRORS = (ConnectionError, TimeoutError, httpx.TransportError)
 
 
+def _is_empty(response) -> bool:
+    """Free hosted models sometimes return nothing at all (no text, no tool call). Worth one more try."""
+    return not response.tool_calls and not (response.content if isinstance(response.content, str) else str(response.content)).strip()
+
+
 async def invoke_with_retry(model, messages, config):
     attempts = max(1, settings.LLM_RETRY_ATTEMPTS)
     for attempt in range(1, attempts + 1):
         try:
-            return await model.ainvoke(messages, config)
+            response = await model.ainvoke(messages, config)
+            if _is_empty(response) and attempt < attempts:
+                metrics.LLM_RETRIES.inc()
+                logger.warning("llm returned an empty reply, retrying attempt=%d/%d", attempt + 1, attempts)
+                continue
+            return response
         except TRANSIENT_LLM_ERRORS as e:
             if attempt == attempts:
                 raise

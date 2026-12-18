@@ -37,18 +37,17 @@ export default function Chat({ onAction }) {
     setInput(""); setError(""); setSending(true);
     const draftId = `a-${Date.now()}`;
     setMessages((m) => [...m, { id: `tmp-${Date.now()}`, role: "user", content: msg }]);
-    let started = false;
     try {
+      // Decide "append vs extend" INSIDE the updater: React runs updaters later, so a local flag would be stale.
       const res = await api.streamChat(msg, activeId, (tok) => {
-        setMessages((m) => started
+        setMessages((m) => m.some((x) => x.id === draftId)
           ? m.map((x) => (x.id === draftId ? { ...x, content: x.content + tok } : x))
           : [...m, { id: draftId, role: "assistant", content: tok }]);
-        started = true;
       });
       setActiveId(res.conversation_id);
       // Replace the streamed draft with the final (trimmed) answer and the tools that were used
       const final = { id: draftId, role: "assistant", content: res.answer, tool_calls: res.tools_used };
-      setMessages((m) => (started ? m.map((x) => (x.id === draftId ? final : x)) : [...m, final]));
+      setMessages((m) => (m.some((x) => x.id === draftId) ? m.map((x) => (x.id === draftId ? final : x)) : [...m, final]));
       loadConvs();
       if (res.tools_used?.some((t) => CHANGING.includes(t.name))) onAction?.();
     } catch (e) {
@@ -75,6 +74,8 @@ export default function Chat({ onAction }) {
         <div className="msgs">
           {messages.length === 0 && (
             <div className="empty">
+              <div className="spark">✨</div>
+              <h3>How can I help you shop today?</h3>
               <p>Ask me about products, policies or your orders, or tell me what to add to your cart.</p>
               <div className="suggest">
                 {SUGGESTIONS.map((s) => <button key={s} className="ghost" onClick={() => send(s)}>{s}</button>)}
@@ -92,7 +93,7 @@ export default function Chat({ onAction }) {
               )}
             </div>
           ))}
-          {sending && messages[messages.length - 1]?.role === "user" && <div className="bubble assistant"><div className="text typing">Thinking…</div></div>}
+          {sending && messages[messages.length - 1]?.role === "user" && <div className="bubble assistant"><div className="text typing" aria-label="Thinking"><i /><i /><i /></div></div>}
           <div ref={endRef} />
         </div>
         {error && <div className="error">{error}</div>}
